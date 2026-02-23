@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TIC TAC TOE</title>
+<style>
+body {
+    margin:0;
+    font-family: Arial, sans-serif;
+    background: linear-gradient(to right,#667eea,#764ba2);
+    text-align: center;
+}
+.screen {
+    display: none;
+    min-height: 100vh;
+    justify-content: center;
+    align-items: center;
+    padding: 20px;
+}
+.active { display: flex; flex-direction: column; align-items: center; }
+.box {
+    background: white;
+    padding: 20px;
+    border-radius: 12px;
+    width: 100%;
+    max-width: 400px;
+}
+h2 { margin-top: 0; }
+button { width: 100%; padding: 12px; margin-top: 12px; font-size: 1rem; background: #667eea; color: white; border: none; border-radius: 6px; cursor: pointer; }
+
+.scoreboard {
+    display: flex;
+    justify-content: space-between;
+    font-weight: bold;
+    margin: 10px 0;
+}
+
+.board {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 5px;
+    margin: 10px 0;
+    position: relative;
+}
+.cell {
+    background: #667eea;
+    font-size: clamp(2rem, 8vw, 3rem);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    border-radius: 10px;
+    cursor: pointer;
+    aspect-ratio: 1 / 1;
+    font-weight: bold;
+}
+
+#line {
+    position: absolute;
+    height: 4px;
+    background: red;
+    width: 0;
+    top: 0;
+    left: 0;
+    transform-origin: 0 50%;
+    display: none;
+}
+
+#status { margin: 10px 0; font-size: 1rem; }
+#appreciation { color: green; font-weight: bold; margin-top: 5px;}
+</style>
+</head>
+<body>
+
+<div class="screen active" id="selectModeScreen">
+    <div class="box">
+        <h1>TIC TAC TOE</h1>
+        <h2>Select Game Mode</h2>
+        <button onclick="chooseMode('pvp')">Player vs Player</button>
+        <button onclick="chooseMode('ai')">Player vs AI</button>
+    </div>
+</div>
+
+<div class="screen" id="startScreen">
+    <div class="box">
+        <h2 id="selectedModeText"></h2>
+        <button onclick="startGame()">Start Game</button>
+    </div>
+</div>
+
+<div class="screen" id="gameScreen">
+    <div class="box">
+        <div class="scoreboard">
+            <span>X: <span id="scoreX">0</span></span>
+            <span>Draw: <span id="draw">0</span></span>
+            <span>O: <span id="scoreO">0</span></span>
+        </div>
+
+        <p id="status"></p>
+        <div class="board" id="board">
+            <div class="cell" data-index="0"></div>
+            <div class="cell" data-index="1"></div>
+            <div class="cell" data-index="2"></div>
+            <div class="cell" data-index="3"></div>
+            <div class="cell" data-index="4"></div>
+            <div class="cell" data-index="5"></div>
+            <div class="cell" data-index="6"></div>
+            <div class="cell" data-index="7"></div>
+            <div class="cell" data-index="8"></div>
+            <div id="line"></div>
+        </div>
+    </div>
+</div>
+
+<div class="screen" id="resultScreen">
+    <div class="box">
+        <h2 id="resultText"></h2>
+        <p id="appreciation"></p>
+        <button onclick="restart()">Play Again</button>
+    </div>
+</div>
+
+<script>
+const selectModeScreen = document.getElementById("selectModeScreen");
+const startScreenEl = document.getElementById("startScreen");
+const selectedModeText = document.getElementById("selectedModeText");
+const gameScreen = document.getElementById("gameScreen");
+const resultScreen = document.getElementById("resultScreen");
+const board = document.getElementById("board");
+const cells = document.querySelectorAll(".cell");
+const statusText = document.getElementById("status");
+const resultText = document.getElementById("resultText");
+const appreciation = document.getElementById("appreciation");
+const line = document.getElementById("line");
+
+let mode = "pvp";
+let currentPlayer = "X";
+let gameActive = true;
+let scoreX = 0, scoreO = 0, draw = 0;
+
+const winPatterns = [
+    {cells:[0,1,2]},
+    {cells:[3,4,5]},
+    {cells:[6,7,8]},
+    {cells:[0,3,6]},
+    {cells:[1,4,7]},
+    {cells:[2,5,8]},
+    {cells:[0,4,8]},
+    {cells:[2,4,6]}
+];
+
+function chooseMode(selectedMode){
+    mode = selectedMode;
+    selectedModeText.textContent = selectedMode === 'pvp' ? "Player vs Player" : "Player vs AI";
+    selectModeScreen.classList.remove("active");
+    startScreenEl.classList.add("active");
+}
+
+function startGame(){
+    currentPlayer = "X";
+    gameActive = true;
+    statusText.textContent = "Player X's turn";
+    startScreenEl.classList.remove("active");
+    gameScreen.classList.add("active");
+}
+
+cells.forEach(cell => cell.addEventListener("click", () => {
+    if(!gameActive || cell.textContent) return;
+    cell.textContent = currentPlayer;
+    cell.style.color = currentPlayer === "X" ? "#FFA500" : "#2ed573"; // Orange X, Green O
+    checkWin();
+    if(!gameActive) return;
+    currentPlayer = currentPlayer === "X" ? "O" : "X";
+    statusText.textContent = `Player ${currentPlayer}'s turn`;
+    if(mode === "ai" && currentPlayer === "O") setTimeout(aiMove, 400);
+}));
+
+function aiMove(){
+    const empty = [...cells].filter(c => !c.textContent);
+    const r = empty[Math.floor(Math.random()*empty.length)];
+    r.textContent = "O";
+    r.style.color = "#2ed573"; // Green O
+    checkWin();
+    currentPlayer = "X";
+    statusText.textContent = "Player X's turn";
+}
+
+function checkWin(){
+    let winner = null;
+    for(const pattern of winPatterns){
+        const [a,b,c] = pattern.cells;
+        if(cells[a].textContent &&
+           cells[a].textContent === cells[b].textContent &&
+           cells[a].textContent === cells[c].textContent){
+            winner = cells[a].textContent;
+            showLine(pattern);
+            break;
+        }
+    }
+    if(winner){
+        updateScore(winner);
+        endGame(`Player ${winner} Wins!`);
+    } else if([...cells].every(c=>c.textContent)){
+        draw++;
+        document.getElementById("draw").textContent = draw;
+        endGame("It's a Draw!");
+    }
+}
+
+function showLine(pattern){
+    const boardRect = board.getBoundingClientRect();
+    const firstCell = cells[pattern.cells[0]].getBoundingClientRect();
+    const lastCell = cells[pattern.cells[2]].getBoundingClientRect();
+
+    const x1 = firstCell.left - boardRect.left + firstCell.width / 2;
+    const y1 = firstCell.top - boardRect.top + firstCell.height / 2;
+
+    const x2 = lastCell.left - boardRect.left + lastCell.width / 2;
+    const y2 = lastCell.top - boardRect.top + lastCell.height / 2;
+
+    const length = Math.hypot(x2 - x1, y2 - y1);
+    const angle = Math.atan2(y2 - y1, x2 - x1) * 180 / Math.PI;
+
+    line.style.display = "block";
+    line.style.width = length + "px";
+    line.style.left = x1 + "px";
+    line.style.top = y1 + "px";
+    line.style.transform = `rotate(${angle}deg)`;
+}
+
+function updateScore(w){
+    if(w==="X"){scoreX++; document.getElementById("scoreX").textContent = scoreX;}
+    else{scoreO++; document.getElementById("scoreO").textContent = scoreO;}
+}
+
+function endGame(text){
+    gameActive = false;
+    setTimeout(()=>{
+        gameScreen.classList.remove("active");
+        resultScreen.classList.add("active");
+        resultText.textContent = text;
+        appreciation.textContent = ["🎉 Excellent!","👏 Well Played!","🔥 Great Game!","🏆 Nice Win!","✨ Awesome!"][Math.floor(Math.random()*5)];
+    }, 500);
+}
+
+function restart(){
+    cells.forEach(c => {
+        c.textContent = "";
+        c.style.color = "";
+    });
+    line.style.display = "none";
+    selectModeScreen.classList.add("active");
+    resultScreen.classList.remove("active");
+    currentPlayer = "X";
+    gameActive = true;
+}
+</script>
+</body>
+</html>
